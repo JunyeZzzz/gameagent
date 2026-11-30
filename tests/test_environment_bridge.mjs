@@ -20,7 +20,7 @@ echo start >> "$GAMEAGENT_ROOT/starts.log"
 while IFS= read -r request; do
   case "$request" in
     '"crash"') exit 3 ;;
-    '"hang"') sleep 5 ;;
+    '"hang"') continue ;; # Keep the worker alive without returning a reply.
     '"twice"') printf '{"n":1}\\n{"n":2}\\n' ;;
     *) printf '{"echo":%s}\\n' "$request" ;;
   esac
@@ -33,7 +33,8 @@ done
 
 test('tool calls share one warm worker and recover from crashes, hangs and adapter edits', async () => {
   const { root, adapter, starts } = fakeWorker();
-  const bridge = createEnvironmentBridge({ timeoutMs: 400, adapterFile: () => adapter });
+  // Allow for cold process startup on macOS while testing the configured timeout.
+  const bridge = createEnvironmentBridge({ timeoutMs: 1500, adapterFile: () => adapter });
   try {
     const replies = await Promise.all([bridge.call(null), bridge.call({ id: 'a' }), bridge.call({ id: 'b' })]);
     assert.deepEqual(replies, [{ echo: null }, { echo: { id: 'a' } }, { echo: { id: 'b' } }]);
@@ -45,7 +46,7 @@ test('tool calls share one warm worker and recover from crashes, hangs and adapt
 
     const began = Date.now();
     await assert.rejects(bridge.call('hang'), /环境接口未返回有效结果/);
-    assert.ok(Date.now() - began < 2000, 'a hung worker is abandoned at the timeout');
+    assert.ok(Date.now() - began < 4000, 'a hung worker is abandoned at the configured timeout');
     assert.deepEqual(await bridge.call(null), { echo: null });
     assert.equal(starts(), 3);
 

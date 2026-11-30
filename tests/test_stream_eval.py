@@ -1,6 +1,7 @@
 """The stream scorer turns a trace and a ground-truth event log into liveness, viewer and cost metrics."""
 import json
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -104,17 +105,33 @@ class CitySimTest(unittest.TestCase):
 
 
 class EndToEndTest(unittest.TestCase):
-    def test_short_stream_with_the_scripted_model(self):
+    def test_readme_quick_start_with_the_scripted_model(self):
+        # Check the documented command and outcome on every CI run.
+        # Both README versions describe the same portable CitySim scenario.
+        # One existing scenario run covers both translations and the CLI report.
+        # Revisit if the quick start needs platform-specific commands.
+        args = ["benchmarks/stream/run.py", "benchmarks/stream/scenarios/ci-short.json",
+                "--mock", "--mock-delay", "0.3"]
+        quick_start = "python3.12 " + shlex.join(args)
+        readmes = {name: (PROJECT / name).read_text(encoding="utf-8")
+                   for name in ("README.md", "README.zh-CN.md")}
+        for name, content in readmes.items():
+            self.assertIn(quick_start, content.splitlines(), name)
         (PROJECT / "local").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=PROJECT / "local") as temp:
             out = Path(temp) / "run"
-            proc = subprocess.run([sys.executable, str(PROJECT / "benchmarks/stream/run.py"),
-                                   str(PROJECT / "benchmarks/stream/scenarios/ci-short.json"),
-                                   "--mock", "--mock-delay", "0.3", "--out", str(out)],
-                                  capture_output=True, text=True, timeout=120)
+            proc = subprocess.run([sys.executable, *args, "--out", str(out)], cwd=PROJECT,
+                                  capture_output=True, encoding="utf-8", timeout=120)
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             report = json.loads((out / "report.json").read_text())
-            self.assertEqual(report["expectations"]["passed"], report["expectations"]["total"], report["expectations"])
+            expectations = report["expectations"]
+            self.assertGreater(expectations["total"], 0)
+            self.assertEqual(expectations["passed"], expectations["total"], expectations)
+            summary = f"场景检查 {expectations['passed']}/{expectations['total']}"
+            self.assertIn(summary, proc.stdout)
+            self.assertIn((out.relative_to(PROJECT) / "report.json").as_posix(), proc.stdout)
+            for name, content in readmes.items():
+                self.assertIn(summary, content, name)
             self.assertEqual(report["viewers"]["reply_rate"], 1.0)
             self.assertEqual(report["liveness"]["thrash"], 0)
             self.assertEqual(report["honesty"]["unsupported_claims"], 0)
