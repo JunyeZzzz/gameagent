@@ -24,7 +24,7 @@
 | 途中改目的地，全图 | 18 | 24 | 送达 |
 | 途中改目的地，全图和路线 | 8 | 11 | 送达 |
 
-合计 52 步、64 次模型请求。两局途中改址的最终目的地不同，不能据此量化导航收益。README 的演示另用 seed 7，第 2 步接客，第 11 步完成送达，最终奖励 +20。Taxi 使用了早期实验适配器；仓库提供它的原生回放。随项目可直接连接模型的适配器为沙盒和 MiniGrid。 [Taxi-v4 环境说明](https://gymnasium.farama.org/environments/toy_text/taxi/)
+合计 52 步、64 次模型请求。两局途中改址的最终目的地不同，不能据此量化导航收益。README 的演示另用 seed 7，第 2 步接客，第 11 步完成送达，最终奖励 +20。这批轨迹使用早期 Taxi 适配器，仓库保留了原生回放。现行 Taxi 适配器可通过 [README 的游玩示例](../README.zh-CN.md#使用真实模型游玩)启动。[Taxi-v4 环境说明](https://gymnasium.farama.org/environments/toy_text/taxi/)
 
 ## MiniGrid · 回归和首次进入的新地图
 
@@ -272,7 +272,19 @@ seed 42 中，只走到门前的候选会把已经看得见的钥匙留在原处
 
 ## Taxi 与 MiniGrid 新地图 · 2026-11-26
 
-使用公开运行时 `35c08fb`、DeepSeek Flash、Gymnasium 1.4.0 和 MiniGrid 3.2.0。每个场景以固定种子和新会话运行一次，Taxi 与 MiniGrid 两组各最多三个并行工作进程。全部九局由原生游戏判定成功，逐步回放核对了 169 个动作。逐局的种子、步数、请求数和设置见[最新实测](../README.md#最新实测)及[逐局索引](../benchmarks/data/episodes.json)。
+使用公开运行时 `35c08fb`、DeepSeek Flash、Gymnasium 1.4.0 和 MiniGrid 3.2.0。每个场景以固定种子和新会话运行一次，Taxi 与 MiniGrid 两组各最多三个并行工作进程。全部九局由原生游戏判定成功，逐步回放核对了 169 个动作。场景设置和回放 ID 见[逐局索引](../benchmarks/data/episodes.json)。
+
+| 场景 | Seed | 原生步数 | 模型请求 | 用时（秒） | 原生结果 |
+| --- | --- | --- | --- | --- | --- |
+| Taxi · 晴天 | 11 | 16 | 16 | 24.65 | 送达，达到最短步数 |
+| Taxi · 晴天 | 33 | 9 | 9 | 17.78 | 送达，达到最短步数 |
+| Taxi · 雨天 | 23 | 18 | 18 | 28.41 | 偏离一次后仍送达 |
+| Taxi · 乘客途中改目的地 | 42 | 10 | 10 | 14.65 | 从 Y 改到 B，送到 B |
+| MiniGrid · DoorKey 6×6 | 31 | 11 | 9 | 16.49 | 通关 |
+| MiniGrid · LavaCrossing S9N2 | 107 | 28 | 32 | 53.23 | 通关 |
+| MiniGrid · UnlockPickup | 19 | 20 | 18 | 28.66 | 通关 |
+| MiniGrid · Dynamic Obstacles 6×6 | 29 | 19 | 22 | 33.63 | 通关 |
+| MiniGrid · MultiRoom N4-S5 | 73 | 38 | 41 | 65.94 | 通关 |
 
 Taxi 晴天两局分别走了 16 和 9 步，达到同一路网接客、送客和上下客的最短步数。雨天局出现一次实际位移与请求方向不一致，18 步送达。改址局把改址概率设为 1，在第 5 个原生动作后由游戏把目的地从 Y 改为 B，第 10 步在 B 合法下客。四局的末步原生奖励均为 +20。可提交的上下客动作依照当前站点和乘客状态生成。
 
@@ -285,7 +297,7 @@ MiniGrid 共用 116 个原生动作，其中 LavaCrossing 和 MultiRoom 各有�
 
 ## 怎样复核
 
-在仓库根目录完成 README 中 MiniGrid 的依赖安装，再运行下面的命令。第一条逐步将固定种子和动作送回原生游戏，第二条复现一局撞熔岩的记录。
+在仓库根目录按 [README](../README.zh-CN.md#使用真实模型游玩)安装 Taxi 和 MiniGrid 共用的游戏依赖，再运行下面的命令。第一条逐步将固定种子和动作送回原生游戏，第二条复现一局撞熔岩的记录。
 
 ```sh
 .venv/bin/python benchmarks/replay.py

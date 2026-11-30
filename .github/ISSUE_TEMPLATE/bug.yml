@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a reproducible problem with setup, a game adapter, replay, or the runtime.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Chinese reports are welcome. For a vulnerability, follow the [security policy](https://github.com/JunyeZzzz/gameagent/security/policy).
+  - type: input
+    id: version
+    attributes:
+      label: Commit and environment
+      description: Include the commit SHA, OS, and Python and Node.js versions.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How to reproduce
+      description: Include the command, adapter, and seed or scenario when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: A short receipt or report excerpt is helpful. Remove API keys, private prompts, and personal data.
+    validations:
+      required: true

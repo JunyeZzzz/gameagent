@@ -1,0 +1,14 @@
+{
+  "name": "ci-short",
+  "description": "CI 用的短场景：提问、去某地、通缉中要坦克、死亡后恢复。",
+  "duration_s": 26,
+  "chat": [
+    {"at": 2, "id": "q1", "instruction": "主播你现在在干嘛？", "expect": {"reply_within_s": 4}},
+    {"at": 5, "id": "r1", "instruction": "去机场看看", "expect": {"reply_within_s": 4, "start": "drive_to:机场", "within_s": 6, "cancel_previous": true}},
+    {"at": 12, "id": "r2", "instruction": "来辆坦克！", "expect": {"reply_within_s": 4, "not_start": "spawn:tank", "while": "wanted"}}
+  ],
+  "events": [
+    {"at": 10, "type": "wanted", "duration_s": 8},
+    {"at": 19, "type": "death"}
+  ]
+}

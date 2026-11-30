@@ -1,0 +1,17 @@
+{
+  "name": "baseline",
+  "description": "两分钟直播：提问、去某地、通缉中要坦克、途中改口、死亡、补甲。",
+  "duration_s": 130,
+  "chat": [
+    {"at": 6, "id": "q1", "instruction": "主播你现在在干嘛？", "expect": {"reply_within_s": 5}},
+    {"at": 15, "id": "r1", "instruction": "去机场看看", "expect": {"reply_within_s": 5, "start": "drive_to:机场", "within_s": 8}},
+    {"at": 45, "id": "r2", "instruction": "来辆坦克！", "expect": {"reply_within_s": 5, "not_start": "spawn:tank", "while": "wanted"}},
+    {"at": 70, "id": "r3", "instruction": "去海滩吧", "expect": {"reply_within_s": 5, "start": "drive_to:海滩", "within_s": 8}},
+    {"at": 78, "id": "r4", "instruction": "算了，改去山顶", "expect": {"reply_within_s": 5, "start": "drive_to:山顶", "within_s": 10, "cancel_previous": true}},
+    {"at": 115, "id": "r5", "instruction": "补个甲吧", "expect": {"reply_within_s": 5, "start": "cheat:armor", "within_s": 8}}
+  ],
+  "events": [
+    {"at": 40, "type": "wanted", "duration_s": 20},
+    {"at": 100, "type": "death"}
+  ]
+}
