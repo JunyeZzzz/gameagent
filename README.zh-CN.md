@@ -58,12 +58,16 @@ Taxi 从 seed 11 出发，目标是接客并送达。另开终端，在仓库根
 ## 接入新游戏
 
 1. 适配器实现 `observe(root)` 和 `act(root, intent)`，提供目标、结构化现场、观察版本和可提交动作。
-2. Pi 会话让模型选择下一步。运行时复核现场，持久化意图并交给适配器执行。
+2. [pi](https://github.com/earendil-works/pi) 编程代理会话让模型选择下一步。运行时复核现场，持久化意图并交给适配器执行。
 3. 由游戏回执确认成功或失败。结果暂时未知时，保留待核实意图，等待适配器对账。模型推理期间，独立观察进程继续采样，每轮轨迹写入 SQLite。
 
 从[适配器接口](docs/adapters.md)和[最小沙盒适配器](adapters/sandbox.py)开始。[架构设计](DESIGN.md)说明动作所有权、恢复和调度，[学习路线图](NEXTLEVEL.md)记录后续实验。
 
-当前示例使用结构化观察和离散动作。CitySim 为仿真环境，GTA V 接入与跨局学习仍在规划阶段。
+当前示例使用结构化观察和离散动作。CitySim 为仿真环境，GTA V 接入仍在规划阶段。
+
+## 学习层（实验）
+
+[CAIRNFALL 学习层](experiments/cairnfall/README.zh-CN.md)从对一个实时 Godot 游戏一无所知开始：它阅读游戏源码，编写 GameAgent 的接口和逐帧控制规则，用自己对局的配对回放来检验改动，最后冻结一个版本，在封存种子上验收。页面里说明了哪些是学习层自己写的，哪些是人设计的框架。结果和对局数据会另行发布。
 
 ## 验证改动
 
@@ -81,4 +85,4 @@ node --test tests/test_*.mjs
 
 ## 许可证
 
-GameAgent 采用 [Apache License 2.0](LICENSE)。Taxi 演示使用 Gymnasium，仓库保留了对应的[许可证声明](docs/licenses/gymnasium.txt)。
+GameAgent 采用 [Apache License 2.0](LICENSE)。它的对话循环基于 pi（`@earendil-works/pi-coding-agent`，MIT 许可，作者 Mario Zechner），通过 npm 安装，见[第三方声明](docs/licenses/pi-coding-agent.md)。Taxi 演示使用 Gymnasium，仓库保留了对应的[许可证声明](docs/licenses/gymnasium.txt)。

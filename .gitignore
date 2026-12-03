@@ -13,3 +13,5 @@ __pycache__/
 *.sqlite3-*
 /state/.*lock
 /state/.pending-*.json
+/.cairnfall/
+/.isolated-tmp/
