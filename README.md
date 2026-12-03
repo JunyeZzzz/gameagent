@@ -58,12 +58,16 @@ In the November 26 sample, DeepSeek Flash completed all four Taxi and five MiniG
 ## Integrate a game
 
 1. The adapter implements `observe(root)` and `act(root, intent)`, exposing the current goal, structured state, a revision, and selectable actions.
-2. The Pi session asks the model what to do. The runtime rechecks the observation, persists the intent, and dispatches it to the adapter.
+2. A [pi](https://github.com/earendil-works/pi) coding-agent session asks the model what to do. The runtime rechecks the observation, persists the intent, and dispatches it to the adapter.
 3. The game supplies a receipt. A receipt can confirm success or failure, or leave the action pending until the adapter can reconcile it. An independent observer tracks changes during model calls, and per-turn traces go to SQLite.
 
 Start with the [adapter contract](docs/adapters.md) and the [minimal sandbox adapter](adapters/sandbox.py). The [design notes](DESIGN.md) cover action ownership, recovery, and scheduling. The guides and [learning roadmap](NEXTLEVEL.md) are in Chinese.
 
-The examples use structured state and discrete actions. CitySim is a simulation. GTA V integration and cross-episode learning are planned.
+The examples use structured state and discrete actions. CitySim is a simulation. GTA V integration is planned.
+
+## Learning layer (experimental)
+
+The [CAIRNFALL learning layer](experiments/cairnfall/README.md) starts with no knowledge of a real-time Godot game. It reads the source, writes GameAgent's interface and per-tick control rules, tests changes with paired replays of its own games, and freezes a version for acceptance on sealed seeds. The page explains which parts the learner wrote and which parts of the framework were designed by people. Results and run data will be published separately.
 
 ## Verify changes
 
@@ -81,4 +85,4 @@ See [Contributing](CONTRIBUTING.md) for reproducible bug reports and pull reques
 
 ## License
 
-GameAgent is licensed under the [Apache License 2.0](LICENSE). The recorded Taxi demo uses Gymnasium, whose [license notice](docs/licenses/gymnasium.txt) is included separately.
+GameAgent is licensed under the [Apache License 2.0](LICENSE). Its conversation loop runs on pi (`@earendil-works/pi-coding-agent`, MIT, by Mario Zechner), installed from npm. See the [third-party notice](docs/licenses/pi-coding-agent.md). The recorded Taxi demo uses Gymnasium, whose [license notice](docs/licenses/gymnasium.txt) is included separately.
