@@ -314,4 +314,4 @@ DeepSeek V4.1 Flash 的价格（第三方汇总，2026 年 11 月，使用前到
 - 外部环境：[MiniHack 安装](https://minihack.readthedocs.io/en/latest/getting-started/installation.html) · [NLE（PyPI）](https://pypi.org/project/nle)
 - GTA5 脚本：[ScriptHookVDotNet 入门](https://github.com/scripthookvdotnet/scripthookvdotnet/wiki/Getting-Started) · [Ticks and Loops in GTA V Scripting](https://withlithum.github.io/p/ticks-and-loops-in-gta-v-scripting) · [Script Hook V .NET Enhanced](https://www.gta5-mods.com/tools/script-hook-v-net-enhanced)
 - 模型价格（第三方汇总，需核对官方）：[DeepSeek API 价格汇总](https://benchlm.ai/deepseek/api-pricing) · [另一份汇总](https://usagebox.com/articles/deepseek-api-pricing-2026)
-- 本仓库：[直播验证](docs/stream-eval.md) · [适配器接口](docs/adapters.md) · [架构设计](DESIGN.md)
+- 本仓库：[直播验证](docs/stream-eval.md) · [适配器接口](docs/adapters.md) · [架构设计](DESIGN.zh-CN.md)

@@ -61,7 +61,7 @@ Taxi 从 seed 11 出发，目标是接客并送达。另开终端，在仓库根
 2. [pi](https://github.com/earendil-works/pi) 编程代理会话让模型选择下一步。运行时复核现场，持久化意图并交给适配器执行。
 3. 由游戏回执确认成功或失败。结果暂时未知时，保留待核实意图，等待适配器对账。模型推理期间，独立观察进程继续采样，每轮轨迹写入 SQLite。
 
-从[适配器接口](docs/adapters.md)和[最小沙盒适配器](adapters/sandbox.py)开始。[架构设计](DESIGN.md)说明动作所有权、恢复和调度，[学习路线图](NEXTLEVEL.md)记录后续实验。
+从[适配器接口](docs/adapters.md)和[最小沙盒适配器](adapters/sandbox.py)开始。[架构设计](DESIGN.zh-CN.md)说明动作所有权、恢复和调度，[学习路线图](NEXTLEVEL.md)记录后续实验。
 
 当前示例使用结构化观察和离散动作。CitySim 为仿真环境，GTA V 接入仍在规划阶段。
 
