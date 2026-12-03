@@ -1,112 +1,116 @@
-# 独立运行边界
+# Runtime boundaries
 
-## 决策节奏与空间信息
+[简体中文](DESIGN.zh-CN.md)
 
-- 运行时持续采样。每个身体动作独占其执行器，模型可以同时评估最新现场。确认完成、失去控制或关键前提改变会使旧判断失效。
-- 假设一个本机游戏会话有一个动作写入者。适配器快速提交意图，以可关联的游戏回执确认结果，并区分连续位置更新与改变可选行动的事件。
-- 当前观察默认每 250 毫秒采样一次。只保留最新快照，记录已确认结果和最近一次途中判断。持续行动期间，每轮结束后用下一次新采样发起判断。关键状态变化可抢先中止过期判断。
-- 如果模型复核造成角色停顿、完成事件排在过期回答之后，或单纯位置变化持续打断推理，应检查意图边界、观察版本和执行证据。
+Each section states what the runtime promises, what it assumes, what that costs, and the signals that mean the decision should be revisited.
 
-## 模型与环境
+## Decision pacing and spatial information
 
-- 承诺：运行时负责轮次、模型会话、受限工具与追踪。适配器拥有玩法、目标、候选和结果判定。
-- 假设：一个本机用户提供可信适配器，适配器能按会话、版本和时间描述一致的现场。
-- 代价：首版使用可枚举的动作 ID，大量连续参数需要适配器先提供候选。
-- 重审信号：新游戏必须修改主循环，或候选列表过大、遗漏合理选择。
+- The runtime samples continuously. Each physical action owns its executor exclusively, and the model can evaluate the latest scene at the same time. A confirmed completion, a loss of control or a change in a key precondition invalidates the earlier judgment.
+- A local game session is assumed to have one action writer. The adapter submits intents quickly, confirms results with game receipts that can be correlated, and distinguishes continuous position updates from events that change the available actions.
+- The current observation is sampled every 250 ms by default. Only the latest snapshot is kept, together with confirmed results and the most recent in-flight judgment. While an action continues, each turn is followed by a judgment on the next fresh sample. A key state change can preempt a stale judgment.
+- If model review stalls the character, a completion event queues behind a stale answer, or plain position changes keep interrupting reasoning, check the intent boundaries, the observation revision and the execution evidence.
 
-用户指令里的目录匹配
+## Model and environment
 
-- 当前可提交的目录匹配排在入口动作列表前面，与其他动作一样可用当轮编号提交。
-- 匹配沿用适配器给出的名称和别名，执行端以最新现场校验该动作。
-- 目录继续显示匹配的地点和距离。每个目录最多四个文字命中进入首帧，其他项目可按名称查询。
-- 若模型在目录已匹配时仍反复维持旧行动，核对模型可见的编号候选、实际提交的 ID 与游戏回执。
+- **Promise.** The runtime owns turns, the model session, restricted tools and tracing. The adapter owns gameplay, goals, candidates and the judgment of results.
+- **Assumption.** One local user supplies a trusted adapter that can describe a consistent scene by session, revision and time.
+- **Cost.** The first version uses enumerable action IDs. Large continuous parameters need the adapter to provide candidates first.
+- **Revisit when** a new game requires changing the main loop, or the candidate list grows too large or misses reasonable choices.
 
-## 连续路线
+**Directory matches in user instructions**
 
-- 承诺。适配器开启 `travel` 后，模型一次决定就能走到地标。运行时逐步执行，每步都是独立的意图和回执，每步后按新观察重算路线；目标、现场、待决状态变化或路线失效时立即交还给模型。
-- 假设。路线只负责移动，适配器公开的观察足以发现途中值得重新决策的事件。
-- 代价。途中不调用模型，只有适配器公开的变化才能叫停。连续路线不持久化，进程中断后由模型重新决定。
-- 重审信号。连续路线频繁以 `no_progress`、`route_lost` 停下，或者途中错过了需要模型判断的事件。
+- Directory matches that can be submitted now are listed before the entry actions and, like any other action, can be submitted by that turn's number.
+- Matches use the names and aliases the adapter provides. The executor validates the action against the latest scene.
+- The directory still shows the matched places and their distances. At most four text hits per directory go into the first frame; other items can be looked up by name.
+- If the model keeps holding an old action while the directory already has a match, check the numbered candidates the model saw, the ID it actually submitted and the game receipt.
 
-## 工具调用通道
+## Continuous routes
 
-- 承诺。模型工具调用经一个常驻环境进程按顺序处理，每行一个请求和一个回执。意图仍在调用适配器前持久化，进程中断后的对账方式不变。
-- 假设。适配器从 `root` 或游戏本身读取现场，模块变量不保存局面。
-- 代价。出错、超时、多余输出或适配器文件变化时丢弃该进程，下一次调用重新启动，首次调用多约 150 毫秒。
-- 重审信号。适配器需要在内存中保留会话、需要并发工具调用，或者常驻进程内存持续增长。
+- **Promise.** When the adapter enables `travel`, the model can walk to a landmark with one decision. The runtime executes step by step, each step a separate intent and receipt, and recomputes the route after every step from the new observation. It hands control back to the model as soon as the goal, the scene or a pending state changes, or the route becomes invalid.
+- **Assumption.** A route only moves the character, and the observations the adapter exposes are enough to notice events on the way that deserve a new decision.
+- **Cost.** The model is not called on the way, so only changes the adapter exposes can stop a route. Routes are not persisted; after an interruption the model decides again.
+- **Revisit when** routes often stop with `no_progress` or `route_lost`, or an event that needed the model's judgment was missed on the way.
 
-## 动作与恢复
+## Tool-call channel
 
-- 承诺：持有环境与运行目录的独占锁，提交前记录意图，接收、完成与未知分别可见。
-- 假设：执行端在最后一刻复核前提，能关联原意图并保留回执。
-- 代价：执行端丢失结果会使环境等待核实；模型等待和定期复核也会产生延迟。
-- 重审信号：出现重复效果、待核实意图长期无法收敛，或需要多个执行者共享控制。
+- **Promise.** The model's tool calls are handled in order by one resident environment process, one request and one receipt per line. Intents are still persisted before the adapter is called, and reconciliation after a process interruption is unchanged.
+- **Assumption.** The adapter reads the scene from `root` or from the game itself; module variables do not hold game state.
+- **Cost.** On an error, a timeout, extra output or a change to the adapter file, the process is discarded and the next call starts a new one, adding about 150 ms to that first call.
+- **Revisit when** an adapter needs to keep a session in memory, needs concurrent tool calls, or the resident process keeps growing in memory.
 
-取消回执补充停止证明
+## Actions and recovery
 
-- 同一取消回执补上停止证明后，运行时重新判断当前目标是否完成。
-- 适配器负责验证游戏实际停止，并将证明写入原回执。
-- 只比较证明是否成立。位置和速度仍按普通观察持续更新。
-- 若证明已补齐但目标继续等待，核对观察快照和下一轮的触发记录。
+- **Promise.** The runtime holds exclusive locks on the environment and the run directory, records the intent before submitting, and makes accepted, completed and unknown outcomes visible separately.
+- **Assumption.** The executor rechecks preconditions at the last moment, can correlate the original intent and keeps the receipt.
+- **Cost.** If the executor loses a result, the environment waits for verification. Model waits and periodic rechecks also add latency.
+- **Revisit when** effects are duplicated, pending intents never converge, or several executors need to share control.
 
-## 会话与记录
+**Cancellation receipts that add a proof of stop**
 
-- 承诺：当前轮次读新观察，模型决策与工具结果可按轮查询；会话过大时轮换。
-- 假设：目标、进度和环境证据能从适配器恢复。模型与接口发生错误时有界等待并退避。
-- 代价：旧对话不会全部送入下一轮；SQLite 与历史会话占用本机存储。
-- 重审信号：模型遗失跨轮目标、观察长期过时或追踪影响磁盘、决策延迟。
+- When the same cancellation receipt later carries a proof of stop, the runtime decides again whether the current goal is complete.
+- The adapter verifies that the game actually stopped and writes the proof into the original receipt.
+- Only whether the proof holds is compared. Position and speed keep updating as ordinary observations.
+- If the proof is complete but the goal keeps waiting, check the observation snapshot and the trigger record of the next turn.
 
-## 模型网络停顿
+## Sessions and records
 
-- 承诺。等待模型响应头或流式响应无数据超过 12 秒时终止该次模型请求。运行时退避后用最新观察重判，游戏动作继续由适配器推进和核实。
-- 假设。常用模型能在 12 秒内返回响应头并持续送出数据。一个本机运行实例独占配置和游戏执行租约。
-- 代价。连续失败时沿用从 1 秒开始的退避。偶发响应间隔超过 12 秒时会丢弃晚到的模型输出，已提交动作仍由原回执确认。
-- 重审信号。正常模型频繁超时、同一请求在多层重试、观测随网络停顿，或恢复后重放了已经提交的动作。
+- **Promise.** Each turn reads a fresh observation, and model decisions and tool results can be queried per turn. The session rotates when it grows too large.
+- **Assumption.** Goals, progress and environment evidence can be recovered from the adapter. Model and interface errors are met with bounded waits and backoff.
+- **Cost.** Older conversation is not all sent to the next turn. SQLite and past sessions use local storage.
+- **Revisit when** the model loses goals across turns, observations stay stale, or tracing affects disk use or decision latency.
 
-## 任务判断
+## Model network stalls
 
-- 承诺。运行时按游戏会话和用户命令保存模型接受现场后提出的当前意图、预期效果、复核条件和收尾条件。动作仍由适配器核实。已拒绝或失效的判断不更新任务。
-- 假设。当前命令的边界可由 `session`、`goal`、`goal_id` 确定。观察中的相关变化由适配器公开，模型可在同一动作或观察中安排 1 到 600 秒后的单次复核。
-- 代价。只保留最新策略判断，条件的文字由模型理解。新的命令从新范围开始，任务状态随有效工具结果写入本地。
-- 重审信号。稳定动作遭重复打断、动作结束被误认为委托已完成、复核过期，或旧命令的判断进入新命令。
+- **Promise.** A model request is aborted when the response headers, or data on a streaming response, take more than 12 seconds. After a backoff the runtime judges again from the latest observation, while the adapter keeps advancing and verifying game actions.
+- **Assumption.** Common models return headers within 12 seconds and keep streaming data. One local runtime instance holds the configuration and the game execution lease exclusively.
+- **Cost.** Repeated failures use a backoff that starts at 1 second. When a response occasionally pauses for more than 12 seconds, the late model output is discarded; actions already submitted are still confirmed by their original receipts.
+- **Revisit when** normal models time out often, the same request is retried at several layers, observations stall along with the network, or a submitted action is replayed after recovery.
 
-## 动作反馈与复核
+## Task judgments
 
-- 承诺。目标或会话切换、动作终止和进入必须接管的阶段可以中止旧判断。其他现场变化进入下一轮，适用时附上变化前后的事实。
-- 假设。运行时可以从当前会话、目标、动作身份、终态回执及 `ongoing.requires_action` 判断本轮是否失效。执行时按最新现场核对候选、版本和有效期。
-- 代价。现场变化可能在本轮动作校验时导致拒绝，然后使用新快照继续判断。仅当新快照里的同一候选及其内容仍匹配时，才允许在原期限内用同一指令追加一次提交。
-- 重审信号。普通游戏反馈反复中止模型请求、过期判断被执行，或实际动作结束后仍保留旧模型请求。
+- **Promise.** For each game session and user command, the runtime saves the current intent, expected effect, recheck condition and finishing condition that the model proposed after accepting a scene. Actions are still verified by the adapter. Rejected or expired judgments do not update the task.
+- **Assumption.** The scope of the current command is set by `session`, `goal` and `goal_id`. The adapter exposes relevant changes in the observation, and the model can schedule a single recheck 1 to 600 seconds later within the same action or observation.
+- **Cost.** Only the latest strategic judgment is kept, and the model interprets the wording of conditions. A new command starts from a new scope, and task state is written locally with each valid tool result.
+- **Revisit when** stable actions are interrupted repeatedly, the end of an action is mistaken for the whole delegation being done, rechecks expire, or judgments from an old command leak into a new one.
 
-- 承诺。动作进行中，适配器可在同一个控制入口给出并行操作和执行方式交接。保留动作所有权，只在游戏确认后更新实际执行方式。
-- 假设。适配器能在游戏实际执行时验证兼容性，并区分请求已收到和确实已生效。
-- 代价。一轮只提交一个操作。确认延迟期间保留原动作身份，模型继续读最新现场并从可用候选中选择。
-- 重审信号。同一玩家出现两个竞争执行器、交接失败被误记成功，或者明明可交接却必须等旧动作自然完成。
+## Action feedback and review
 
-- 承诺。进行中的动作每轮接续复核。适配器可在 `ongoing` 公开稳定的 `trigger`、带原因的 `feedback` 和确有依赖的能力 ID 列表 `depends_on`。最近动作携带已经观察到的反馈。
-- 假设。适配器能区分进展、正常等待和停滞，并提供足够稳定的状态变化。模型仍根据任务约束判断下一步。
-- 代价。进行中的动作增加模型调用量。下一轮等待本轮结束和新采样，游戏端继续执行已接单的动作。
-- 重审信号。无关能力的抖动打断动作、稳定行动中出现额外轮间定时，或目标更换后重复了同样无效的方法。
+- **Promise.** A change of goal or session, a terminated action, or entering a phase that requires taking over can abort an old judgment. Other scene changes go into the next turn, with before-and-after facts where they apply.
+- **Assumption.** The runtime can tell whether a turn is still valid from the current session, goal, action identity, terminal receipt and `ongoing.requires_action`. At execution time, candidates, revision and validity window are checked against the latest scene.
+- **Cost.** A scene change during validation can cause a rejection, after which judgment continues on the new snapshot. One extra submission of the same instruction within the original deadline is allowed only if the same candidate and its content still match in the new snapshot.
+- **Revisit when** ordinary game feedback keeps aborting model requests, stale judgments get executed, or an old model request survives after the actual action ended.
 
-- 承诺。同一目标只能维持原动作时，控制提交仍受原有效期限制。模型持续收到根据游戏最新观察判定的执行阶段。
-- 假设。适配器能关联途中回执与原动作，并在效果停滞、失败或完成时更新观察。运行时核对会话、目标、原动作和控制 ID。
-- 代价。效果进行期间可能出现只能观察的判断轮次。候选及时反映效果状态。
-- 重审信号。游戏停滞时仍声称效果在推进、新指令未生效，或出现只等回执而中断模型判断的间隔。
+- **Promise.** While an action is in progress, the adapter can offer parallel operations and execution-mode handovers at the same control entry. Action ownership is kept, and the actual execution mode is updated only after the game confirms it.
+- **Assumption.** The adapter can verify compatibility when the game actually executes, and can distinguish a request that was received from one that took effect.
+- **Cost.** One operation is submitted per turn. While confirmation is delayed the original action identity is kept, and the model keeps reading the latest scene and choosing from the available candidates.
+- **Revisit when** the same player ends up with two competing executors, a failed handover is recorded as a success, or a handover that should be possible has to wait for the old action to finish on its own.
 
-### 必须继续行动时的提交纠正
+- **Promise.** An action in progress is reviewed again every turn. The adapter can expose a stable `trigger`, `feedback` with a reason, and `depends_on`, a list of the capability IDs the action really depends on, in `ongoing`. The most recent action carries the feedback already observed.
+- **Assumption.** The adapter can tell progress, normal waiting and stalling apart, and provides state changes that are stable enough. The model still decides the next step under the task's constraints.
+- **Cost.** Actions in progress add model calls. The next turn waits for the current one to end and for a fresh sample, while the game keeps executing actions it already accepted.
+- **Revisit when** jitter in unrelated capabilities interrupts actions, extra between-turn timers appear during a stable action, or the same ineffective approach is repeated after the goal changes.
 
-- 承诺。动作明确被拒且适配器仍要求下一步时，从新观察纠正，稳定局面最多两次。候选号与当前任务 ID 一同出现时，若该 ID 仅指正在执行的任务，按候选号解析。
-- 假设。适配器的 `requires_action` 表示正在等待一个有效且可执行的后续决策。拒绝表示提交未生效，结果未知时仍以游戏回执确认。
-- 代价。明确等待动作的局面可能多用一轮模型纠正。候选号仍指向本轮实际提供的动作，提交时继续核对目标、当前任务和候选有效性。
-- 重审信号。现场有后续选项却长期等待，真实冲突的两个选择被错误接受，或连续纠正期间原动作已被游戏执行。
+- **Promise.** When the same goal can only keep the original action, control submissions are still bound by the original validity window. The model keeps receiving the execution phase as judged from the game's latest observation.
+- **Assumption.** The adapter can correlate in-flight receipts with the original action, and updates the observation when the effect stalls, fails or completes. The runtime checks the session, goal, original action and control ID.
+- **Cost.** While an effect is in progress there can be observe-only judgment turns. Candidates reflect the effect's state promptly.
+- **Revisit when** the runtime claims an effect is progressing while the game has stalled, a new instruction does not take effect, or the model's judgment is interrupted by gaps that only wait for receipts.
 
-- 承诺。同一委托下的动作停在明确需要下一步的阶段时，无条件观察返回应继续动作的反馈。当轮可以选择下一步，必要时沿用现有纠正规则。
-- 假设。`requires_action` 由适配器依据游戏已暂停执行、现场已有后续候选给出。目标和正在执行的动作的委托身份必须一致。
-- 代价。模型在必须继续时要提交控制，确有等待条件时可以登记复核时间。用户的新目标按其自身意图处理。
-- 重审信号。正常执行或用户主动要求等待时触发纠正，或者场景仍有可执行动作却被无条件观察挂起。
+### Correcting a submission when the game requires a next action
 
-## 收尾被拒后的恢复
+- **Promise.** When an action is clearly rejected and the adapter still requires a next step, the runtime corrects from a fresh observation, at most twice in a stable scene. When a candidate number appears together with the current task ID and that ID only refers to the running task, the candidate number is used.
+- **Assumption.** The adapter's `requires_action` means it is waiting for a valid, executable next decision. A rejection means the submission had no effect; unknown results are still confirmed by game receipts.
+- **Cost.** Scenes that clearly wait for an action can take one extra model turn to correct. Candidate numbers still point to the actions actually offered in that turn, and the goal, current task and candidate validity are checked on submission.
+- **Revisit when** the scene has follow-up options but keeps waiting, two genuinely conflicting choices are both accepted, or the game executes the original action during consecutive corrections.
 
-- 承诺。模型可用 `completed_after: "latest"` 引用自己看到的最后一条回执。运行时重新核对回执、目标和验收条件，证据不足时提供具体缺项。
-- 假设。适配器能关联游戏回执和当前目标，模型根据观察决定整件委托是否已经完成。
-- 代价。现场或最后一条回执变化时，先重新观察再收尾。完整回执 ID 仍可作为输入。
-- 重审信号。错误接受上一目标的回执、停稳后无法收尾，或现场无变化却重复发请求。
+- **Promise.** When an action under the same delegation stops at a phase that clearly needs a next step, an unconditional observation returns feedback saying the action should continue. That turn can choose the next step, using the existing correction rules when needed.
+- **Assumption.** The adapter sets `requires_action` when the game has paused execution and the scene already offers follow-up candidates. The delegation identity of the goal and of the running action must match.
+- **Cost.** When it must continue, the model has to submit a control; when there is a real reason to wait it can register a recheck time. A new goal from the user is handled by its own intent.
+- **Revisit when** correction fires during normal execution or when the user explicitly asked to wait, or an unconditional observation suspends a scene that still has executable actions.
+
+## Recovering from a rejected finish
+
+- **Promise.** The model can use `completed_after: "latest"` to refer to the last receipt it saw. The runtime rechecks the receipt, the goal and the acceptance conditions, and lists the specific missing items when the evidence is not enough.
+- **Assumption.** The adapter can correlate game receipts with the current goal, and the model decides from observations whether the whole delegation is complete.
+- **Cost.** When the scene or the last receipt changes, the model observes again before finishing. A full receipt ID is still accepted as input.
+- **Revisit when** a receipt from a previous goal is wrongly accepted, the model cannot finish after the scene settles, or requests repeat while the scene is unchanged.
